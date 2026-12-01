@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Booking Cancellation Risk</title>
+<style>
+  :root {
+    --ink: #1f2a37;
+    --muted: #6b7280;
+    --paper: #fbf8f3;
+    --card: #ffffff;
+    --line: #e7e1d7;
+    --accent: #1f4e5f;
+    --accent-soft: #e6eef0;
+    --gold: #b08d57;
+    --risk: #b4442f;
+    --risk-soft: #f8e7e3;
+    --safe: #2f7a55;
+    --safe-soft: #e3f1e9;
+    --mid: #b26a12;
+    --mid-soft: #fbefdc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  header {
+    padding: 40px 24px 24px;
+    text-align: center;
+  }
+  header .eyebrow {
+    color: var(--gold);
+    letter-spacing: 0.2em;
+    font-size: 12px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  header h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 34px;
+    margin: 8px 0 6px;
+  }
+  header p { color: var(--muted); margin: 0; }
+
+  main {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 0 24px 48px;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+  }
+  .card h2 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 19px;
+    margin: 0 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .card h2 .num {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font: 600 13px/26px -apple-system, sans-serif;
+    text-align: center;
+  }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .grid.two { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 600px) { .grid, .grid.two { grid-template-columns: 1fr; } }
+
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  input, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 15px;
+    color: var(--ink);
+    background: #fff;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+
+  .stay-summary {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-top: 14px;
+  }
+  .chip {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 13px;
+  }
+  .chip.warn { background: var(--risk-soft); color: var(--risk); }
+
+  aside { position: sticky; top: 24px; }
+  button {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  button:hover { background: #173d4a; }
+  button:disabled { background: #9aa9ae; cursor: wait; }
+
+  .result { text-align: center; }
+  .result .placeholder { color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .percent {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 56px;
+    margin: 6px 0 2px;
+  }
+  .meter {
+    position: relative;
+    height: 10px;
+    background: var(--line);
+    border-radius: 999px;
+    margin: 18px 0 6px;
+  }
+  .meter .fill { height: 100%; border-radius: 999px; transition: width 0.5s; }
+  .meter .mark {
+    position: absolute; top: -5px;
+    width: 2px; height: 20px;
+    background: var(--ink);
+  }
+  .meter-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .verdict {
+    margin-top: 18px;
+    padding: 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: left;
+  }
+  .verdict strong { display: block; font-size: 15px; margin-bottom: 4px; }
+  .verdict.risky { background: var(--risk-soft); color: var(--risk); }
+  .verdict.safe { background: var(--safe-soft); color: var(--safe); }
+  .verdict.moderate { background: var(--mid-soft); color: var(--mid); }
+  .meter .mark.soft { background: var(--muted); opacity: 0.6; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 14px; line-height: 1.5; text-align: left; }
+  .error { color: var(--risk); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Revenue Management</div>
+  <h1>Booking Cancellation Risk</h1>
+  <p>Estimate how likely a booking is to be canceled and whether its room is safe to overbook.</p>
+</header>
+
+<main>
+  <form id="booking-form">
+    <section class="card">
+      <h2><span class="num">1</span>Stay</h2>
+      <div class="grid">
+        <div>
+          <label for="hotel">Hotel</label>
+          <select id="hotel" data-options="hotel"></select>
+        </div>
+        <div>
+          <label for="arrival">Arrival date</label>
+          <input type="date" id="arrival" required>
+        </div>
+        <div>
+          <label for="departure">Departure date</label>
+          <input type="date" id="departure" required>
+        </div>
+      </div>
+      <div class="stay-summary" id="stay-summary"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">2</span>Guests</h2>
+      <div class="grid">
+        <div>
+          <label for="adults">Adults</label>
+          <input type="number" id="adults" min="0" value="2">
+        </div>
+        <div>
+          <label for="children">Children</label>
+          <input type="number" id="children" min="0" value="0">
+        </div>
+        <div>
+          <label for="babies">Babies</label>
+          <input type="number" id="babies" min="0" value="0">
+        </div>
+        <div>
+          <label for="customer_type">Customer type</label>
+          <select id="customer_type" data-options="customer_type"></select>
+        </div>
+        <div>
+          <label for="is_repeated_guest">Repeated guest</label>
+          <select id="is_repeated_guest">
+            <option value="0">No</option>
+            <option value="1">Yes</option>
+          </select>
+        </div>
+        <div>
+          <label for="total_of_special_requests">Special requests</label>
+          <input type="number" id="total_of_special_requests" min="0" max="5" value="0">
+        </div>
+        <div>
+          <label for="previous_cancellations">Previous cancellations</label>
+          <input type="number" id="previous_cancellations" min="0" value="0">
+        </div>
+        <div>
+          <label for="previous_bookings_not_canceled">Previous completed stays</label>
+          <input type="number" id="previous_bookings_not_canceled" min="0" value="0">
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">3</span>Booking details</h2>
+      <div class="grid">
+        <div>
+          <label for="market_segment">Market segment</label>
+          <select id="market_segment" data-options="market_segment"></select>
+        </div>
+        <div>
+          <label for="distribution_channel">Distribution channel</label>
+          <select id="distribution_channel" data-options="distribution_channel"></select>
+        </div>
+        <div>
+          <label for="agent">Travel agent</label>
+          <select id="agent" data-options="agent"></select>
+        </div>
+        <div>
+          <label for="reserved_room_type">Room type</label>
+          <select id="reserved_room_type" data-options="reserved_room_type"></select>
+        </div>
+        <div>
+          <label for="meal">Meal plan</label>
+          <select id="meal" data-options="meal"></select>
+        </div>
+        <div>
+          <label for="adr">Daily rate (€)</label>
+          <input type="number" id="adr" min="0" step="0.01" value="100">
+        </div>
+      </div>
+    </section>
+  </form>
+
+  <aside>
+    <div class="card result" id="result">
+      <p class="placeholder">Fill in the booking details and press<br><strong>Estimate risk</strong> to see the result.</p>
+    </div>
+    <button type="submit" form="booking-form" id="submit-btn">Estimate risk</button>
+  </aside>
+</main>
+
+<script>
+  // Friendlier names for the codes used in the dataset
+  const LABELS = {
+    meal: { BB: "Bed & Breakfast", HB: "Half Board", FB: "Full Board", SC: "No meal" },
+    agent: { "0": "No agent", "Other": "Other agent" },
+  };
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  let stay = null;
+
+  // Fill the dropdowns with the categories the model knows
+  async function loadOptions() {
+    const options = await (await fetch("/options")).json();
+    document.querySelectorAll("select[data-options]").forEach(select => {
+      const col = select.dataset.options;
+      options[col].forEach(value => {
+        const opt = document.createElement("option");
+        opt.value = value;
+        opt.textContent = (LABELS[col] && LABELS[col][value])
+          || (col === "agent" ? `Agent ${value}` : col === "reserved_room_type" ? `Type ${value}` : value);
+        select.appendChild(opt);
+      });
+    });
+    document.getElementById("market_segment").value = "Online TA";
+    document.getElementById("distribution_channel").value = "TA/TO";
+    document.getElementById("customer_type").value = "Transient";
+  }
+
+  // Convert the two dates into the features the model was trained on
+  function computeStay() {
+    const arrival = document.getElementById("arrival").value;
+    const departure = document.getElementById("departure").value;
+    const summary = document.getElementById("stay-summary");
+    stay = null;
+    if (!arrival || !departure) { summary.innerHTML = ""; return; }
+
+    const start = new Date(arrival + "T00:00:00");
+    const end = new Date(departure + "T00:00:00");
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+
+    if (end <= start) {
+      summary.innerHTML = '<span class="chip warn">Departure must be after arrival</span>';
+      return;
+    }
+    if (start < today) {
+      summary.innerHTML = '<span class="chip warn">Arrival date is in the past</span>';
+      return;
+    }
+
+    // Weekend nights = Saturday and Sunday nights (as defined in the dataset)
+    let weekend = 0, week = 0;
+    for (let d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
+      const day = d.getDay();
+      if (day === 6 || day === 0) weekend++; else week++;
+    }
+
+    stay = {
+      lead_time: Math.round((start - today) / DAY_MS),   // the booking is assumed to be made today
+      arrival_date_month: start.getMonth() + 1,
+      arrival_date_day_of_month: start.getDate(),
+      stays_in_weekend_nights: weekend,
+      stays_in_week_nights: week,
+    };
+    summary.innerHTML = `
+      <span class="chip">${weekend + week} nights</span>
+      <span class="chip">${weekend} weekend · ${week} weekday</span>
+      <span class="chip">Booked ${stay.lead_time} days ahead</span>`;
+  }
+
+  function num(id) { return Number(document.getElementById(id).value) || 0; }
+  function val(id) { return document.getElementById(id).value; }
+
+  // Below this probability a booking is shown as low risk (UI choice, not part of the model)
+  const MODERATE_FROM = 0.40;
+
+  const LEVELS = {
+    high: {
+      css: "risky", color: "var(--risk)",
+      text: "<strong>High risk</strong>This booking is likely to be canceled. Its room can be considered for overbooking.",
+    },
+    moderate: {
+      css: "moderate", color: "var(--mid)",
+      text: "<strong>Moderate risk</strong>There is a real chance of cancellation, but not enough to overbook. Consider a reminder email or a confirmation request.",
+    },
+    low: {
+      css: "safe", color: "var(--safe)",
+      text: "<strong>Low risk</strong>This booking is likely to be kept. No action needed.",
+    },
+  };
+
+  function showResult(data) {
+    const p = data.cancel_probability;
+    const pct = Math.round(p * 100);
+    const mark = data.threshold * 100;
+    const level = data.is_risky ? LEVELS.high : p >= MODERATE_FROM ? LEVELS.moderate : LEVELS.low;
+    document.getElementById("result").innerHTML = `
+      <div class="placeholder">Cancellation probability</div>
+      <div class="percent" style="color:${level.color}">${pct}%</div>
+      <div class="meter">
+        <div class="fill" style="width:${pct}%; background:${level.color}"></div>
+        <div class="mark soft" style="left:${MODERATE_FROM * 100}%"></div>
+        <div class="mark" style="left:${mark}%"></div>
+      </div>
+      <div class="meter-labels"><span>0%</span><span>Overbooking threshold ${Math.round(mark)}%</span><span>100%</span></div>
+      <div class="verdict ${level.css}">${level.text}</div>
+      <p class="note">The threshold was chosen so that about 87% of "high risk" alerts are correct.
+      The model flags roughly one in five cancellations, favoring safety over coverage.</p>`;
+  }
+
+  document.getElementById("booking-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    computeStay();
+    const result = document.getElementById("result");
+    if (!stay) {
+      result.innerHTML = '<p class="error">Please enter valid arrival and departure dates.</p>';
+      return;
+    }
+    if (num("adults") + num("children") + num("babies") === 0) {
+      result.innerHTML = '<p class="error">A booking needs at least one guest.</p>';
+      return;
+    }
+
+    const payload = {
+      ...stay,
+      hotel: val("hotel"),
+      adults: num("adults"),
+      children: num("children"),
+      babies: num("babies"),
+      meal: val("meal"),
+      market_segment: val("market_segment"),
+      distribution_channel: val("distribution_channel"),
+      is_repeated_guest: num("is_repeated_guest"),
+      previous_cancellations: num("previous_cancellations"),
+      previous_bookings_not_canceled: num("previous_bookings_not_canceled"),
+      reserved_room_type: val("reserved_room_type"),
+      agent: val("agent"),
+      customer_type: val("customer_type"),
+      adr: num("adr"),
+      total_of_special_requests: num("total_of_special_requests"),
+    };
+
+    const button = document.getElementById("submit-btn");
+    button.disabled = true;
+    try {
+      const response = await fetch("/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      showResult(await response.json());
+    } catch (err) {
+      result.innerHTML = `<p class="error">Prediction failed: ${err.message}</p>`;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById("arrival").addEventListener("change", computeStay);
+  document.getElementById("departure").addEventListener("change", computeStay);
+
+  // Default dates: arrival in 30 days, 3-night stay
+  const a = new Date(); a.setDate(a.getDate() + 30);
+  const d = new Date(a); d.setDate(d.getDate() + 3);
+  const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  document.getElementById("arrival").value = iso(a);
+  document.getElementById("departure").value = iso(d);
+
+  loadOptions().then(computeStay);
+</script>
+</body>
+</html>

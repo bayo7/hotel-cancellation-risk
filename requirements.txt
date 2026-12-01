@@ -1,0 +1,13 @@
+# Web app
+fastapi
+uvicorn
+jinja2
+pandas
+scikit-learn==1.6.1
+xgboost==3.4.1
+
+# Notebook only
+matplotlib
+seaborn
+lightgbm
+shap
